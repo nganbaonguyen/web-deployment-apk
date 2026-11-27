@@ -4,6 +4,7 @@ import { AddAppModal, AppSwitcher } from './Apps';
 
 const CREATOR = 'Nguyễn Bảo Ngân';
 const AVATAR = '/avatar.png';
+const LOGO = '/electrogo-logo.png';
 const LAST_RELEASE_KEY = 'appDeploy_lastReleaseId';
 
 function pickLastRelease(packages) {
@@ -102,16 +103,6 @@ function IconLayers() {
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <path d="M12 3l9 5-9 5-9-5 9-5z" />
       <path d="M3 13l9 5 9-5M3 17.5l9 5 9-5" />
-    </svg>
-  );
-}
-
-function IconRocket() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M5 15c-1.5 1.3-2 5-2 5s3.7-.5 5-2c.7-.8.7-2.1-.1-2.9A2.1 2.1 0 005 15z" />
-      <path d="M12 15l-3-3a22 22 0 012-4 12.9 12.9 0 0111-5c0 2.7-.8 7.5-5 11a22 22 0 01-4 2z" />
-      <path d="M9 12H4s.6-3 2-4c1.6-1.1 5 0 5 0M12 15v5s3-.6 4-2c1.1-1.6 0-5 0-5" />
     </svg>
   );
 }
@@ -557,11 +548,9 @@ export default function App() {
     <div className="app">
       <aside className="sidebar">
         <div className="brand">
-          <span className="brand__logo">
-            <IconRocket />
-          </span>
+          <img src={LOGO} alt="ElectroGo" className="brand__logo" />
           <div>
-            <p className="brand__name">App Deploy Pro</p>
+            <p className="brand__name">ElectroGo</p>
             <p className="brand__tag">Enterprise Distribution</p>
           </div>
         </div>
@@ -684,7 +673,10 @@ export default function App() {
             {lastUploaded && (
               <div className="release-card">
                 <div className="release-card__icon">
-                  {lastUploaded.platform === 'ios' ? <IconApple /> : <IconAndroid />}
+                  <img src={LOGO} alt="ElectroGo" className="eg-logo" />
+                  <span className={`eg-platform eg-platform-${lastUploaded.platform}`}>
+                    {lastUploaded.platform === 'ios' ? <IconApple /> : <IconAndroid />}
+                  </span>
                 </div>
                 <div className="release-card__body">
                   <span className="release-card__tag">
@@ -846,8 +838,11 @@ export default function App() {
                   className={`table__row ${highlightId === pkg.id ? 'row-new' : ''} ${pkg.active ? 'row-active' : ''}`}
                 >
                   <div className="cell cell--file">
-                    <div className={`apk-file-icon ${pkg.platform === 'ios' ? 'apk-file-icon-ios' : ''}`}>
-                      {pkg.platform === 'ios' ? <IconApple /> : <IconAndroid />}
+                    <div className="apk-file-icon">
+                      <img src={LOGO} alt="ElectroGo" className="eg-logo" />
+                      <span className={`eg-platform eg-platform-${pkg.platform}`}>
+                        {pkg.platform === 'ios' ? <IconApple /> : <IconAndroid />}
+                      </span>
                     </div>
                     <div className="cell__text">
                       <strong>{pkg.name}</strong>
