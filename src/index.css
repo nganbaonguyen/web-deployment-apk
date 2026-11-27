@@ -2020,6 +2020,12 @@ a {
   border-radius: 10px;
 }
 
+.apps__tile--img {
+  display: block;
+  object-fit: cover;
+  background: #fff;
+}
+
 .apps__tile--lg {
   width: 48px;
   height: 48px;

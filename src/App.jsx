@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import BundlesPanel from './Bundles';
-import { AddAppModal, AppSwitcher } from './Apps';
+import { AddAppModal, AppSwitcher, logoOf } from './Apps';
 
 const CREATOR = 'Nguyễn Bảo Ngân';
 const AVATAR = '/avatar.png';
-const LOGO = '/electrogo-logo.png';
 const LAST_RELEASE_KEY = 'appDeploy_lastReleaseId';
 
 function pickLastRelease(packages) {
@@ -146,6 +145,15 @@ export default function App() {
   const currentApp = apps.find((a) => a.id === appId) || apps[0] || null;
   // Ứng dụng mặc định giữ URL cũ (/api/...), các ứng dụng khác dùng /api/apps/<id>/...
   const apiBase = !currentApp || currentApp.isDefault ? '/api' : `/api/apps/${currentApp.id}`;
+  // Logo + tên ở sidebar và danh sách tải xuống đổi theo ứng dụng đang chọn
+  const appLogo = logoOf(currentApp?.id);
+  const appName = currentApp?.name || 'ElectroGo';
+
+  useEffect(() => {
+    document.title = `${appName} · Phân phối ứng dụng`;
+    const icon = document.querySelector('link[rel="icon"]');
+    if (icon) icon.href = appLogo;
+  }, [appName, appLogo]);
 
   function normalizePackagesPayload(data) {
     if (Array.isArray(data)) {
@@ -548,9 +556,9 @@ export default function App() {
     <div className="app">
       <aside className="sidebar">
         <div className="brand">
-          <img src={LOGO} alt="ElectroGo" className="brand__logo" />
+          <img src={appLogo} alt={appName} className="brand__logo" />
           <div>
-            <p className="brand__name">ElectroGo</p>
+            <p className="brand__name">{appName}</p>
             <p className="brand__tag">Enterprise Distribution</p>
           </div>
         </div>
@@ -673,7 +681,7 @@ export default function App() {
             {lastUploaded && (
               <div className="release-card">
                 <div className="release-card__icon">
-                  <img src={LOGO} alt="ElectroGo" className="eg-logo" />
+                  <img src={appLogo} alt={appName} className="eg-logo" />
                   <span className={`eg-platform eg-platform-${lastUploaded.platform}`}>
                     {lastUploaded.platform === 'ios' ? <IconApple /> : <IconAndroid />}
                   </span>
@@ -839,7 +847,7 @@ export default function App() {
                 >
                   <div className="cell cell--file">
                     <div className="apk-file-icon">
-                      <img src={LOGO} alt="ElectroGo" className="eg-logo" />
+                      <img src={appLogo} alt={appName} className="eg-logo" />
                       <span className={`eg-platform eg-platform-${pkg.platform}`}>
                         {pkg.platform === 'ios' ? <IconApple /> : <IconAndroid />}
                       </span>

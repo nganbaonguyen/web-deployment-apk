@@ -18,6 +18,13 @@ export function slugify(text) {
     .slice(0, 30);
 }
 
+// Logo của từng ứng dụng (file trong public/). Ứng dụng không có trong danh sách dùng logo ElectroGo.
+export const APP_LOGOS = {
+  electrogo: '/electrogo-logo.png',
+  hypertech: '/hypertech-logo.png', // icon app HyperTech (ios/HyperTech/Images.xcassets/AppIcon.appiconset)
+};
+export const logoOf = (appId) => APP_LOGOS[appId] || APP_LOGOS.electrogo;
+
 const initialOf = (name) => (name.trim().charAt(0) || '?').toUpperCase();
 
 function IconPlus() {
@@ -68,9 +75,13 @@ export function AppSwitcher({ apps, currentId, onSelect, onAdd, onDelete }) {
         {visible.map((a) => (
           <div key={a.id} className={`apps__item ${a.id === currentId ? 'is-current' : ''}`}>
             <button type="button" className="apps__btn" onClick={() => onSelect(a.id)} aria-current={a.id === currentId}>
-              <span className="apps__tile" style={{ background: a.color }}>
-                {initialOf(a.name)}
-              </span>
+              {APP_LOGOS[a.id] ? (
+                <img src={APP_LOGOS[a.id]} alt="" className="apps__tile apps__tile--img" />
+              ) : (
+                <span className="apps__tile" style={{ background: a.color }}>
+                  {initialOf(a.name)}
+                </span>
+              )}
               <span className="apps__text">
                 <strong>{a.name}</strong>
                 <code>{a.id}</code>
