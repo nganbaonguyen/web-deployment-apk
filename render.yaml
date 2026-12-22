@@ -1,0 +1,14 @@
+# Deploy lên Render (gói miễn phí, không cần thẻ): dùng Dockerfile có sẵn.
+# Lưu ý gói free: ổ đĩa tạm thời (APK/IPA/bundle upload sẽ mất khi restart/redeploy)
+# và server ngủ sau ~15 phút không có truy cập (lần mở đầu chậm ~30-60s).
+services:
+  - type: web
+    name: app-deploy-pro
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: ADMIN_USER
+        value: admin
+      - key: ADMIN_PASSWORD
+        sync: false   # nhập mật khẩu trên trang Render khi tạo service
