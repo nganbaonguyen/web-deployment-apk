@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import os from 'os';
+import { spawn } from 'child_process';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
@@ -215,11 +216,25 @@ function printStartup() {
   }
 }
 
+// Tự mở trình duyệt khi chạy tay trong terminal (pnpm start / dev).
+// Bỏ qua khi chạy trong Docker/server, script con (stdout không phải TTY) hoặc NO_OPEN=1.
+function openBrowser(url) {
+  if (!process.stdout.isTTY || process.env.NO_OPEN) return;
+  const cmd = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'cmd' : 'xdg-open';
+  const args = process.platform === 'win32' ? ['/c', 'start', '', url] : [url];
+  try {
+    spawn(cmd, args, { stdio: 'ignore', detached: true }).on('error', () => {}).unref();
+  } catch {
+    /* optional */
+  }
+}
+
 async function start() {
   await setupFrontend();
 
   app.listen(PORT, HOST, () => {
     printStartup();
+    openBrowser(`http://localhost:${PORT}`);
   });
 }
 
