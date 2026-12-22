@@ -140,6 +140,8 @@ export default function App() {
   });
   const [addAppOpen, setAddAppOpen] = useState(false);
   const listRef = useRef(null);
+  const heroRef = useRef(null);
+  const [heroGone, setHeroGone] = useState(false); // hero đã cuộn khỏi màn hình → hiện thanh header thu gọn
   const baseRef = useRef('/api'); // ứng dụng đang chọn, để bỏ qua kết quả trả về trễ của ứng dụng cũ
 
   const currentApp = apps.find((a) => a.id === appId) || apps[0] || null;
@@ -278,8 +280,13 @@ export default function App() {
 
   const deleteApp = async (a) => {
     if (!window.confirm(`Xóa ứng dụng "${a.name}" cùng toàn bộ gói APK/IPA và bundle của nó? Không thể hoàn tác.`)) return;
+    const password = window.prompt('Nhập mật khẩu để xóa ứng dụng:');
+    if (password === null) return;
     try {
-      const res = await fetch(`/api/apps/${encodeURIComponent(a.id)}`, { method: 'DELETE' });
+      const res = await fetch(`/api/apps/${encodeURIComponent(a.id)}`, {
+        method: 'DELETE',
+        headers: { 'x-delete-password': password },
+      });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Xóa ứng dụng thất bại');
       setMessage(data.message);
@@ -545,6 +552,35 @@ export default function App() {
     </>
   );
 
+  // Hiệu ứng cuộn cho hero + thanh header thu gọn luôn hiện khi hero đã cuộn đi
+  useEffect(() => {
+    const el = heroRef.current;
+    if (!el) {
+      setHeroGone(false);
+      return undefined;
+    }
+    const io = new IntersectionObserver(
+      ([entry]) => setHeroGone(!entry.isIntersecting && entry.boundingClientRect.top < 0),
+      { threshold: 0 },
+    );
+    io.observe(el);
+    let raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const p = Math.min(1, window.scrollY / Math.max(1, el.offsetHeight));
+        el.style.setProperty('--p', p.toFixed(3));
+      });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    return () => {
+      io.disconnect();
+      window.removeEventListener('scroll', onScroll);
+      cancelAnimationFrame(raf);
+    };
+  }, [view]);
+
   const stats = [
     { label: 'Tổng phát hành', value: packages.length, icon: <IconBox />, tone: 'blue' },
     { label: 'APK Android', value: androidCount, icon: <IconAndroid />, tone: 'green' },
@@ -653,137 +689,131 @@ export default function App() {
 
         {feedback}
 
-        <section className="stats">
-          {stats.map((s) => (
-            <div key={s.label} className="stat">
-              <span className={`stat__icon stat__icon--${s.tone}`}>{s.icon}</span>
-              <div>
-                <p className="stat__val">{s.value}</p>
-                <p className="stat__lbl">{s.label}</p>
-              </div>
+        {/* Thanh header thu gọn: luôn hiện khi hero đã cuộn khỏi màn hình */}
+        <div className={`herobar ${heroGone ? 'is-on' : ''}`} aria-hidden={!heroGone}>
+          <div className="herobar__id">
+            <span className="herobar__dot" />
+            <div>
+              <strong>{lastUploaded ? lastUploaded.name : appName}</strong>
+              <small>
+                {lastUploaded
+                  ? `${lastUploaded.size} · ${lastUploaded.platform === 'ios' ? 'iOS' : 'Android'}${lastUploaded.active ? ' · Đang kích hoạt' : ''}`
+                  : 'Enterprise Distribution'}
+              </small>
             </div>
-          ))}
-        </section>
+          </div>
+          <div className="herobar__stats">
+            {stats.map((st) => (
+              <span key={st.label} className="herobar__chip">
+                <b>{st.value}</b> {st.label}
+              </span>
+            ))}
+          </div>
+          {lastUploaded && lastUploaded.active && (
+            <div className="herobar__actions">
+              <a className="hero-btn hero-btn--solid" href={lastUploaded.downloadUrl} download={lastUploaded.name} tabIndex={heroGone ? 0 : -1}>
+                Tải xuống
+              </a>
+              <button type="button" className="hero-btn" tabIndex={heroGone ? 0 : -1} onClick={() => copyLink(lastUploaded.downloadUrl)}>
+                Copy link
+              </button>
+            </div>
+          )}
+        </div>
 
-        <div className="split">
-          <section className="card" id="release">
-            <div className="card__head">
-              <div>
-                <h2>Phát hành gói mới</h2>
-                <p>Kéo thả bản build lên kho phân phối — có hiệu lực ngay.</p>
-              </div>
-            </div>
-            <div className="upload-dual">
-              {renderDropzone('android', 'Upload APK — Android', 'Định dạng .apk — tối đa 500MB', 'apk-input')}
-              {renderDropzone('ios', 'Upload IPA — iOS', 'Định dạng .ipa — tối đa 500MB', 'ipa-input')}
-            </div>
-
+        {/* ── Hero: bản đang phân phối + QR cài đặt + số liệu ── */}
+        <section className="hero" id="mobile" ref={heroRef}>
+          <div className="hero__main">
+            <span className="hero__eyebrow">
+              <i /> {lastUploaded ? (freshUpload ? 'Vừa phát hành thành công' : 'Bản phát hành gần nhất') : 'Chưa có bản phát hành'}
+            </span>
+            <h2 className="hero__title">{lastUploaded ? lastUploaded.name : `Sẵn sàng phát hành ${appName}`}</h2>
+            <p className="hero__meta">
+              {lastUploaded ? (
+                <>
+                  {lastUploaded.size} · {lastUploaded.platform === 'ios' ? 'iOS' : 'Android'}
+                  {lastUploaded.active ? ' · Đang kích hoạt' : ' · Chưa kích hoạt'}
+                </>
+              ) : (
+                'Kéo thả file APK / IPA vào khung bên dưới để bắt đầu.'
+              )}
+            </p>
             {lastUploaded && (
-              <div className="release-card">
-                <div className="release-card__icon">
-                  <img src={appLogo} alt={appName} className="eg-logo" />
-                  <span className={`eg-platform eg-platform-${lastUploaded.platform}`}>
-                    {lastUploaded.platform === 'ios' ? <IconApple /> : <IconAndroid />}
+              <div className="hero__actions">
+                {lastUploaded.active ? (
+                  <a className="hero-btn hero-btn--solid" href={lastUploaded.downloadUrl} download={lastUploaded.name}>
+                    Tải xuống
+                  </a>
+                ) : (
+                  <span className="hero-btn hero-btn--off" title="Bật kích hoạt trong kho phân phối">
+                    Chưa kích hoạt
                   </span>
-                </div>
-                <div className="release-card__body">
-                  <span className="release-card__tag">
-                    {freshUpload ? 'Vừa phát hành thành công' : 'Bản phát hành gần nhất'}
-                  </span>
-                  <p className="release-card__name">{lastUploaded.name}</p>
-                  <p className="release-card__meta">
-                    {lastUploaded.size}
-                    <span className={`platform-badge platform-${lastUploaded.platform}`}>
-                      {lastUploaded.platform === 'ios' ? 'iOS' : 'Android'}
-                    </span>
-                  </p>
-                </div>
-                <div className="release-card__actions">
-                  {lastUploaded.active ? (
-                    <a className="btn btn-primary btn-sm" href={lastUploaded.downloadUrl} download={lastUploaded.name}>
-                      Tải xuống
-                    </a>
-                  ) : (
-                    <span className="btn btn-disabled btn-sm" title="Bật kích hoạt trong kho phân phối">
-                      Chưa kích hoạt
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    className="btn btn-outline btn-sm"
-                    disabled={!lastUploaded.active}
-                    onClick={() => lastUploaded.active && copyLink(lastUploaded.downloadUrl)}
-                  >
-                    Copy link
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-outline btn-sm"
-                    onClick={() => listRef.current?.scrollIntoView({ behavior: 'smooth' })}
-                  >
-                    Xem trong kho
-                  </button>
-                </div>
+                )}
+                <button
+                  type="button"
+                  className="hero-btn"
+                  disabled={!lastUploaded.active}
+                  onClick={() => lastUploaded.active && copyLink(lastUploaded.downloadUrl)}
+                >
+                  Copy link
+                </button>
+                <button
+                  type="button"
+                  className="hero-btn"
+                  onClick={() => listRef.current?.scrollIntoView({ behavior: 'smooth' })}
+                >
+                  Xem trong kho
+                </button>
               </div>
             )}
-          </section>
+            <div className="hero__stats">
+              {stats.map((st) => (
+                <div key={st.label} className="hero-stat">
+                  <p className="hero-stat__val">{st.value}</p>
+                  <p className="hero-stat__lbl">{st.label}</p>
+                </div>
+              ))}
+            </div>
+          </div>
 
-          <aside className="card" id="mobile">
-            <div className="card__head">
-              <div>
-                <h2>Truy cập di động</h2>
-                <p>Quét QR hoặc chia sẻ link để cài đặt.</p>
+          <div className="hero__qrs">
+            {primaryLan && (
+              <div className="qr-tile">
+                <img src={qrSrc(primaryLan.url)} alt="QR LAN" width={132} height={132} />
+                <p className="qr-tile__title">Hotspot / LAN</p>
+                <button type="button" className="qr-tile__link" onClick={() => copyLink(primaryLan.url)} title={primaryLan.url}>
+                  Sao chép link
+                </button>
               </div>
-            </div>
-            <div className="mobile-body">
-              {primaryLan && (
-                <div className="mobile-block mobile-block-primary">
-                  <div className="mobile-block__top">
-                    <div className="mobile-block__info">
-                      <span className="block-tag">Khuyên dùng</span>
-                      <p className="block-title">Hotspot / mạng LAN</p>
-                      <a className="link-primary" href={primaryLan.url}>
-                        {primaryLan.url}
-                      </a>
-                      <span className="block-hint">{primaryLan.label}</span>
-                    </div>
-                    <img className="qr-inline" src={qrSrc(primaryLan.url)} alt="QR LAN" width={104} height={104} />
-                  </div>
-                  <button type="button" className="btn btn-outline btn-sm" onClick={() => copyLink(primaryLan.url)}>
-                    Sao chép link
-                  </button>
-                </div>
-              )}
+            )}
+            {publicUrl ? (
+              <div className="qr-tile">
+                <img src={qrSrc(publicUrl)} alt="QR public" width={132} height={132} />
+                <p className="qr-tile__title">Internet</p>
+                <button type="button" className="qr-tile__link" onClick={() => copyLink(publicUrl)} title={publicUrl}>
+                  Sao chép link
+                </button>
+              </div>
+            ) : (
+              <p className="hero__hint">
+                Chạy <code>npm run phone</code> để tạo link https (3G/4G hoặc WiFi công ty).
+              </p>
+            )}
+          </div>
+        </section>
 
-              {publicUrl && (
-                <div className="mobile-block">
-                  <div className="mobile-block__top">
-                    <div className="mobile-block__info">
-                      <span className="block-tag">Internet</span>
-                      <p className="block-title">Link phân phối công khai</p>
-                      <a className="link-primary" href={publicUrl}>
-                        {publicUrl}
-                      </a>
-                    </div>
-                    <img className="qr-inline" src={qrSrc(publicUrl)} alt="QR public" width={104} height={104} />
-                  </div>
-                  <button type="button" className="btn btn-primary btn-sm" onClick={() => copyLink(publicUrl)}>
-                    Sao chép link
-                  </button>
-                  {/loca\.lt/i.test(publicUrl) && (
-                    <p className="block-hint warn">Link loca.lt: nhập IP tunnel trên màn hình đầu rồi bấm Continue.</p>
-                  )}
-                </div>
-              )}
-
-              {!publicUrl && (
-                <p className="block-hint">
-                  Chạy <code>npm run phone</code> trên Mac để tạo link https (3G/4G hoặc WiFi công ty).
-                </p>
-              )}
+        <section className="card card--upload" id="release">
+          <div className="card__head">
+            <div>
+              <h2>Phát hành gói mới</h2>
+              <p>Kéo thả bản build lên kho phân phối — có hiệu lực ngay.</p>
             </div>
-          </aside>
-        </div>
+          </div>
+          <div className="upload-dual">
+            {renderDropzone('android', 'Upload APK — Android', 'Định dạng .apk — tối đa 500MB', 'apk-input')}
+            {renderDropzone('ios', 'Upload IPA — iOS', 'Định dạng .ipa — tối đa 500MB', 'ipa-input')}
+          </div>
+        </section>
 
         <section className="card card--table" id="library" ref={listRef}>
           <div className="card__head card__head--row">

@@ -9,9 +9,17 @@
 import express from 'express';
 import path from 'path';
 import fs from 'fs';
+import crypto from 'crypto';
 
 export const DEFAULT_APP_ID = 'electrogo';
 const APP_ID_RE = /^[a-z0-9][a-z0-9-]{0,29}$/;
+// Mật khẩu xác nhận khi xóa ứng dụng (đặt DELETE_PASSWORD trong môi trường để đổi).
+const DELETE_PASSWORD = process.env.DELETE_PASSWORD || '0334251515';
+function passwordOk(input) {
+  const a = crypto.createHash('sha256').update(String(input ?? '')).digest();
+  const b = crypto.createHash('sha256').update(DELETE_PASSWORD).digest();
+  return crypto.timingSafeEqual(a, b);
+}
 const COLORS = ['#6366f1', '#10b981', '#3b82f6', '#14b8a6', '#8b5cf6', '#f97316', '#ec4899', '#0ea5e9'];
 
 export function createAppsStore({ root }) {
@@ -137,6 +145,9 @@ export function createAppsStore({ root }) {
     });
 
     router.delete('/:id', (req, res) => {
+      if (!passwordOk(req.get('x-delete-password'))) {
+        return res.status(403).json({ error: 'Sai mật khẩu xóa' });
+      }
       if (req.params.id === DEFAULT_APP_ID) {
         return res.status(400).json({ error: 'Không thể xóa ứng dụng mặc định' });
       }
