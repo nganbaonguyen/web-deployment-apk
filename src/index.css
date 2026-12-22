@@ -2816,3 +2816,15 @@ body { font-size: 14px; line-height: 1.5; }
 .herobar__chip { color: #bccbe6; }
 .hero-btn--solid:hover { background: #e8f1ff; }
 .qr-tile { box-shadow: 0 2px 0 #c9d6ec, 0 18px 26px -6px rgba(0, 0, 0, 0.5); }
+
+/* Icon app trong danh sách: ảnh có góc bo riêng → ô trong suốt, không lộ viền trắng */
+.apps__tile { width: 34px; height: 34px; flex-shrink: 0; }
+.apps__tile--img {
+  display: block;
+  object-fit: contain;
+  background: transparent;
+  border: none;
+  border-radius: 9px;
+  box-shadow: 0 4px 10px -3px rgba(0, 0, 0, 0.45);
+}
+.apps__tile--lg { width: 48px; height: 48px; }
