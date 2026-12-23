@@ -141,6 +141,7 @@ export default function App() {
   const [addAppOpen, setAddAppOpen] = useState(false);
   const listRef = useRef(null);
   const heroRef = useRef(null);
+  const [activeNav, setActiveNav] = useState('overview'); // mục đang xem ở tab web (APK/IPA) → sáng giống tab OTA
   const [heroGone, setHeroGone] = useState(false); // hero đã cuộn khỏi màn hình → hiện thanh header thu gọn
   const baseRef = useRef('/api'); // ứng dụng đang chọn, để bỏ qua kết quả trả về trễ của ứng dụng cũ
 
@@ -507,6 +508,24 @@ export default function App() {
   const visible = q ? filtered.filter((p) => p.name.toLowerCase().includes(q)) : filtered;
   const activeCount = packages.filter((p) => p.active).length;
 
+  // Scroll-spy: mục nào đang ở gần đầu màn hình thì tab đó sáng (cùng màu is-current với tab OTA)
+  useEffect(() => {
+    if (view !== 'apps') return undefined;
+    const ids = ['overview', 'mobile', 'release', 'library'];
+    const onScroll = () => {
+      let cur = 'overview';
+      for (const id of ids) {
+        const el = document.getElementById(id);
+        if (el && el.getBoundingClientRect().top <= 140) cur = id;
+      }
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) cur = 'library';
+      setActiveNav(cur);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [view]);
+
   const switchView = (next) => {
     setView(next);
     try {
@@ -519,6 +538,7 @@ export default function App() {
 
   const scrollTo = (id) => (e) => {
     e.preventDefault();
+    setActiveNav(id);
     if (view !== 'apps') {
       // Đang ở tab Bundle: quay về tab APK/IPA rồi mới cuộn tới mục
       switchView('apps');
@@ -534,6 +554,27 @@ export default function App() {
     { id: 'library', label: 'Kho phân phối', icon: <IconBox /> },
     { id: 'mobile', label: 'Truy cập di động', icon: <IconPhone /> },
   ];
+
+  const viewTabs = (
+    <div className="viewtabs" role="tablist" aria-label="Chuyển tab">
+      {[
+        ['apps', 'Upload APK / IPA', <IconUpload key="i" />],
+        ['bundles', 'Bundle mini app (OTA)', <IconLayers key="i" />],
+      ].map(([key, label, icon]) => (
+        <button
+          key={key}
+          type="button"
+          role="tab"
+          aria-selected={view === key}
+          className={`viewtabs__item ${view === key ? 'is-active' : ''}`}
+          onClick={() => switchView(key)}
+        >
+          {icon}
+          {label}
+        </button>
+      ))}
+    </div>
+  );
 
   const feedback = (
     <>
@@ -613,27 +654,13 @@ export default function App() {
             <a
               key={n.id}
               href={`#${n.id}`}
-              className={`nav__item ${view === 'apps' && n.id === 'overview' ? 'is-current' : ''}`}
+              className={`nav__item ${view === 'apps' && n.id === activeNav ? 'is-current' : ''}`}
               onClick={scrollTo(n.id)}
             >
               <span className="nav__icon">{n.icon}</span>
               {n.label}
             </a>
           ))}
-          <p className="nav__label nav__label--gap">Mini app</p>
-          <a
-            href="#bundles"
-            className={`nav__item ${view === 'bundles' ? 'is-current' : ''}`}
-            onClick={(e) => {
-              e.preventDefault();
-              switchView('bundles');
-            }}
-          >
-            <span className="nav__icon">
-              <IconLayers />
-            </span>
-            Bundle mini app
-          </a>
         </nav>
 
 
@@ -658,11 +685,13 @@ export default function App() {
       <div className="main">
         {view === 'bundles' ? (
           <>
+            {viewTabs}
             {feedback}
             <BundlesPanel key={apiBase} apiBase={apiBase} appName={currentApp?.name} onMessage={setMessage} onError={setError} />
           </>
         ) : (
         <>
+        {viewTabs}
         <header className="topbar" id="overview">
           <div>
             <h1 className="topbar__title">
