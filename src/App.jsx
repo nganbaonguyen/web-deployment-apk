@@ -36,6 +36,13 @@ function qrSrc(url) {
   return `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(url)}`;
 }
 
+const VIEW_PATHS = { apps: '/deploy-apk', bundles: '/deploy-ota' };
+
+function viewFromPath(pathname, hash = '') {
+  if (pathname.startsWith('/deploy-ota') || pathname.startsWith('/ota') || hash === '#bundles') return 'bundles';
+  return 'apps';
+}
+
 function IconUpload() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -122,14 +129,8 @@ export default function App() {
   const [highlightId, setHighlightId] = useState(null);
   const [inputKey, setInputKey] = useState({ android: 0, ios: 0 });
   const [activationReady, setActivationReady] = useState(null);
-  const [view, setView] = useState(() => {
-    try {
-      if (window.location.hash === '#bundles') return 'bundles';
-      return sessionStorage.getItem('appDeploy_view') === 'bundles' ? 'bundles' : 'apps';
-    } catch {
-      return 'apps';
-    }
-  });
+  // Tab được quyết định bởi URL: /deploy-apk = Upload APK/IPA, /deploy-ota = Bundle mini app (OTA)
+  const [view, setView] = useState(() => viewFromPath(window.location.pathname, window.location.hash));
   const [apps, setApps] = useState([]);
   const [appId, setAppId] = useState(() => {
     try {
@@ -528,13 +529,19 @@ export default function App() {
 
   const switchView = (next) => {
     setView(next);
-    try {
-      sessionStorage.setItem('appDeploy_view', next);
-    } catch {
-      /* ignore */
-    }
+    const path = VIEW_PATHS[next];
+    if (window.location.pathname !== path) window.history.pushState(null, '', path);
     window.scrollTo({ top: 0 });
   };
+
+  // Vào "/", "/apk", "/ota" (link cũ) hoặc "#bundles" thì chuyển sang đường dẫn chuẩn; nút Back/Forward đổi tab theo URL
+  useEffect(() => {
+    const canonical = VIEW_PATHS[viewFromPath(window.location.pathname, window.location.hash)];
+    if (window.location.pathname !== canonical) window.history.replaceState(null, '', canonical + window.location.search);
+    const onPop = () => setView(viewFromPath(window.location.pathname, window.location.hash));
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
   const scrollTo = (id) => (e) => {
     e.preventDefault();
